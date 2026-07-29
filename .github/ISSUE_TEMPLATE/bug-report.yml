@@ -1,0 +1,31 @@
+name: 🐛 问题反馈
+description: 某个工具跑不起来或结果不对
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: 工具名
+      placeholder: 例：tennis-analysis
+    validations:
+      required: true
+
+  - type: textarea
+    id: what
+    attributes:
+      label: 发生了什么
+      description: 执行的完整命令、报错输出或不符合预期的结果
+      placeholder: |
+        命令：python3 analyze.py xxx.mp4 --json
+        输出：……
+    validations:
+      required: true
+
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      placeholder: 例：macOS 15 / Python 3.12 / codex 0.139 后端
+    validations:
+      required: false

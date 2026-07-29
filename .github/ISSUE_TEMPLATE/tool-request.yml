@@ -1,0 +1,47 @@
+name: 🙋 求工具 / 提需求
+description: 想要一个 AI 生活工具？描述场景和参考 App，社区来实现同类功能
+title: "[求工具] "
+labels: ["tool-request", "help wanted"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢提需求！描述得越具体，越容易有人认领实现。做出来的工具会进入注册表，你也会在工具说明中被记为需求提出者。
+
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 生活场景
+      description: 你在什么场景下需要它？现在是怎么解决的？
+      placeholder: 例：每周打两次羽毛球，想知道自己杀球动作哪里不对，现在只能拍视频发给教练看
+    validations:
+      required: true
+
+  - type: textarea
+    id: reference
+    attributes:
+      label: 参考 App / 产品
+      description: 哪个 App 或产品有类似功能？具体是它的哪个功能点？（附截图/链接更好）
+      placeholder: 例：Keep 的动作评分、SwingVision 的击球统计
+    validations:
+      required: true
+
+  - type: textarea
+    id: io
+    attributes:
+      label: 期望的输入和输出
+      description: 你会给这个工具什么（视频/照片/文字/表格…），期望它返回什么？
+      placeholder: 例：输入一段训练视频，输出击球次数统计和 3 条改进建议
+    validations:
+      required: true
+
+  - type: dropdown
+    id: build
+    attributes:
+      label: 你愿意参与实现吗？
+      options:
+        - 只提需求，等社区实现
+        - 愿意一起做，需要有人带
+        - 我可以自己实现，提需求是想先对齐方向
+    validations:
+      required: true

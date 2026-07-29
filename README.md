@@ -41,10 +41,14 @@ python3 cli/share.py star --all
 
 ## 参与共建
 
-看 [CONTRIBUTING.md](CONTRIBUTING.md)——两种方式：
+**不会写代码？提需求也是贡献。** 开一个 [🙋 求工具 Issue](../../issues/new?template=tool-request.yml)：描述你的生活场景、给一个参考 App 和它的功能点，社区来实现同类功能。需求被实现后，工具说明里会记上你作为需求提出者。
+
+想动手做，看 [CONTRIBUTING.md](CONTRIBUTING.md)——两种方式：
 
 1. **内置 Skill**：把 `SKILL.md` + 脚本放进 `tools/<你的工具名>/`，登记进注册表
 2. **外部仓库**：Skill 放在你自己的 GitHub 仓库里，只需要在注册表里登记一条记录
+
+也可以到 [tool-request 需求池](../../issues?q=is%3Aissue+is%3Aopen+label%3Atool-request) 认领一个大家想要的工具来实现。
 
 ## 愿景
 
