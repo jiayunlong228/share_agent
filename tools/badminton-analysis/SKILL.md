@@ -25,7 +25,7 @@ python3 analyze.py <视频路径> --json report.json               # codex 客�
 python3 analyze.py <视频路径> --backend api --json report.json # api 后端
 ```
 
-可选参数：`--model`（api 后端默认 gpt-5.6；codex 后端默认用客户端自身配置）、`--fps`（抽帧频率，默认 3——挥拍与步法较快）、`--max-frames`（帧数上限，默认 40）。
+可选参数：`--hand left|right`（球员持拍手，**已知用户是左手/右手持拍时务必传入**，模型自行判断时存在右手默认偏见）、`--model`（api 后端默认 gpt-5.6；codex 后端默认用客户端自身配置）、`--fps`（抽帧频率，默认 3——挥拍与步法较快）、`--max-frames`（帧数上限，默认 40）。
 
 ## 输出解读
 
@@ -42,6 +42,7 @@ python3 analyze.py <视频路径> --backend api --json report.json # api 后端
 
 ## 注意事项
 
+- 分析前如果用户提到过自己的持拍手（如“我是左撇子”），必须传 `--hand`；报告中的左右方位描述（击球点、发力侧）都依赖这个信息，弄反会给出有害的建议
 - 帧是抽样的，次数为模型推断值；平抽挡等快节奏多拍建议调高 `--fps` 重跑
 - api 后端每次运行会调用付费 API；codex 后端走 ChatGPT 订阅额度，无需 API key
 - 建议用户从场地侧后方拍摄、全身与球拍入镜，识别更准

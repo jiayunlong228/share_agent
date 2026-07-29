@@ -47,6 +47,8 @@ PROMPT = """\
 你是一名专业羽毛球教练。下面是从一段羽毛球训练视频中按时间顺序均匀抽取的 {n} 帧画面，视频总长约 {duration} 秒。
 各帧对应的时间点（秒）依次为：{timestamps}
 
+{hand_hint}
+
 请完成一份详细的分析报告：
 1. 识别击球动作类型：高远球、杀球、吊球、平抽挡、挑球、网前搓放、发球（正手/反手）等；按类型统计完整击球次数（帧是抽样的，按架拍-引拍-击球的动作相位变化推断），并为每类击球给出一句质量点评
 2. 对五个技术维度分别打分（1-10 的整数）：握拍发力（正/反手握拍正确性、手腕手指发力还是大臂僵硬）、架拍准备（后场击球前是否及时架拍）、转体侧身（侧身充分度、髋肩传递）、击球点（是否最高点、身体前上方）、步法回中（启动垫步、并步/交叉步到位、击球后回中）
@@ -58,6 +60,7 @@ PROMPT = """\
 
 只返回 JSON（不要包含其他文字），结构如下：
 {{
+  "handedness": "left 或 right（球员持拍手）",
   "shots": [{{"type": "击球类型", "count": 次数, "quality": "一句质量点评"}}],
   "scores": {{"grip_power": 分, "preparation": 分, "body_rotation": 分, "contact_point": 分, "footwork": 分}},
   "overall_score": 综合分,
@@ -173,7 +176,15 @@ def run_codex_backend(frames, prompt, model):
         return parse_json_reply(result.stdout)
 
 
-def analyze(video_path, backend, model, sample_fps, max_frames):
+HAND_HINTS = {
+    "left": "已知信息：球员为左手持拍。所有关于左/右的动作描述、问题和建议都必须以左手持拍为前提。",
+    "right": "已知信息：球员为右手持拍。所有关于左/右的动作描述、问题和建议都必须以右手持拍为前提。",
+    None: "请先仔细判断球员的持拍手（注意视频可能存在镜像翻转，可通过文字、场景细节辅助判断），"
+          "在 JSON 的 handedness 字段返回你的判断；所有关于左/右的描述必须与该判断一致，不要默认球员是右手持拍。",
+}
+
+
+def analyze(video_path, backend, model, sample_fps, max_frames, hand=None):
     frames, timestamps, duration = extract_frames(video_path, sample_fps, max_frames)
     label = model or ("codex 默认模型" if backend == "codex" else DEFAULT_API_MODEL)
     print(f"已抽取 {len(frames)} 帧，通过 {backend} 后端交给 {label} 分析……", file=sys.stderr)
@@ -182,12 +193,15 @@ def analyze(video_path, backend, model, sample_fps, max_frames):
         n=len(frames),
         duration=duration,
         timestamps=", ".join(str(t) for t in timestamps),
+        hand_hint=HAND_HINTS[hand],
     )
     if backend == "codex":
         report = run_codex_backend(frames, prompt, model)
     else:
         report = run_api_backend(frames, prompt, model or DEFAULT_API_MODEL)
 
+    if hand:
+        report["handedness"] = hand
     report["video"] = video_path
     report["duration_sec"] = duration
     report["backend"] = backend
@@ -224,12 +238,15 @@ def print_report(report):
 
     overall = report.get("overall_score")
     level = report.get("level_estimate")
-    if overall is not None or level:
+    hand = {"left": "左手持拍", "right": "右手持拍"}.get(report.get("handedness"))
+    if overall is not None or level or hand:
         parts = []
         if overall is not None:
             parts.append(f"综合评分 {overall}/10")
         if level:
             parts.append(f"水平估计：{level}")
+        if hand:
+            parts.append(hand)
         print("\n" + "  ".join(parts))
 
     shots = [s for s in (report.get("shots") or []) if s.get("count")]
@@ -296,6 +313,11 @@ def main():
         help="codex = 本地 Codex CLI 客户端（默认）；api = OpenAI 兼容接口（需 API key）",
     )
     parser.add_argument("--model", help=f"模型名（api 后端默认 {DEFAULT_API_MODEL}；codex 后端默认用客户端自身配置）")
+    parser.add_argument(
+        "--hand",
+        choices=["left", "right"],
+        help="球员持拍手；不指定时由模型自行判断（左手球员建议显式传 left，避免模型的右手默认偏见）",
+    )
     parser.add_argument("--fps", type=float, default=3.0, help="抽帧频率，帧/秒（默认 3，挥拍与步法节奏较快）")
     parser.add_argument("--max-frames", type=int, default=40, help="最多送入模型的帧数（默认 40）")
     parser.add_argument(
@@ -314,7 +336,7 @@ def main():
     if not args.video:
         parser.error("需要视频路径；或用 --render <report.json> 渲染已有报告")
 
-    report = analyze(args.video, args.backend, args.model, args.fps, args.max_frames)
+    report = analyze(args.video, args.backend, args.model, args.fps, args.max_frames, hand=args.hand)
     print_report(report)
     if args.json:
         json_path = Path(args.video).with_suffix(".report.json") if args.json is True else Path(args.json)
