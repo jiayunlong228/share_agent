@@ -4,17 +4,35 @@
 
 ## 安装与配置
 
+基础依赖：
+
 ```bash
-pip install openai opencv-python
+pip install opencv-python
+```
+
+两种后端，任选其一：
+
+**方式 A：API（默认）**——OpenAI 兼容接口，需要 API key：
+
+```bash
+pip install openai
 export OPENAI_API_KEY=sk-...
 # 可选：使用任意 OpenAI 兼容服务
 # export OPENAI_BASE_URL=https://your-endpoint/v1
 ```
 
+**方式 B：Codex 客户端**——用本地已登录的 Codex CLI（ChatGPT 账号），不需要 API key：
+
+```bash
+npm install -g @openai/codex
+codex login
+```
+
 ## 使用
 
 ```bash
-python3 analyze.py workout.mp4
+python3 analyze.py workout.mp4                           # API 后端（默认）
+python3 analyze.py workout.mp4 --backend codex           # Codex 客户端后端，无需 API key
 python3 analyze.py workout.mp4 --json report.json        # 另存 JSON 报告
 python3 analyze.py workout.mp4 --model gpt-5.6 --fps 2   # 指定模型 / 抽帧频率
 ```
@@ -34,7 +52,8 @@ python3 analyze.py workout.mp4 --model gpt-5.6 --fps 2   # 指定模型 / 抽帧
 
 | 参数 | 默认 | 说明 |
 |------|------|------|
-| `--model` | `gpt-5.6` | 多模态模型名，可换成任何 OpenAI 兼容的视觉模型 |
+| `--backend` | `api` | `api` = OpenAI 兼容接口；`codex` = 本地 Codex CLI 客户端 |
+| `--model` | api 后端 `gpt-5.6`；codex 后端用客户端自身配置 | 多模态模型名 |
 | `--fps` | 2 | 抽帧频率（帧/秒），动作快时可调高 |
 | `--max-frames` | 30 | 送入模型的帧数上限，控制成本 |
 
@@ -46,5 +65,5 @@ python3 analyze.py workout.mp4 --model gpt-5.6 --fps 2   # 指定模型 / 抽帧
 ## 已知限制 / 后续方向
 
 - 帧是抽样的，次数为模型推断值；动作很快时建议调高 `--fps`
-- 每次分析会产生模型调用费用（默认 30 帧、low detail，成本很低）
+- api 后端每次分析会产生调用费用（默认 30 帧、low detail，成本很低）；codex 后端走 ChatGPT 订阅额度
 - 计划：支持直接传视频的模型接口、摄像头实时模式

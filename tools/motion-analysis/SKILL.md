@@ -11,19 +11,21 @@ description: 用多模态 AI 模型（默认 gpt-5.6）分析健身训练视频�
 
 ## 前置条件
 
-1. 依赖：`pip install openai opencv-python`（缺失时先安装）
-2. 环境变量 `OPENAI_API_KEY` 必须已设置；未设置时提示用户配置，不要替用户编造密钥
-3. 如用户使用自建/代理服务，设置 `OPENAI_BASE_URL`
+1. 基础依赖：`pip install opencv-python`（缺失时先安装）
+2. 选择后端（按可用性自动选择，二者都问一下用户偏好也可以）：
+   - **api**（默认）：需要 `pip install openai` 且已设置 `OPENAI_API_KEY`；未设置时提示用户配置，不要替用户编造密钥。自建/代理服务用 `OPENAI_BASE_URL`
+   - **codex**：本地已安装并登录 Codex CLI（`codex login`，ChatGPT 账号），无需 API key。检测方式：`which codex`
 
 ## 使用方法
 
 运行分析脚本（脚本与本文件同目录）：
 
 ```bash
-python3 analyze.py <视频路径> --json report.json
+python3 analyze.py <视频路径> --json report.json                 # api 后端
+python3 analyze.py <视频路径> --backend codex --json report.json # codex 客户端后端
 ```
 
-可选参数：`--model`（默认 gpt-5.6，可换其他视觉模型）、`--fps`（抽帧频率，默认 2）、`--max-frames`（帧数上限，默认 30）。
+可选参数：`--model`（api 后端默认 gpt-5.6；codex 后端默认用客户端自身配置）、`--fps`（抽帧频率，默认 2）、`--max-frames`（帧数上限，默认 30）。
 
 ## 输出解读
 
@@ -36,5 +38,5 @@ python3 analyze.py <视频路径> --json report.json
 
 ## 注意事项
 
-- 每次运行会调用付费模型 API；用户在意成本时说明默认约 30 帧、low detail，费用很低
+- api 后端每次运行会调用付费 API（默认约 30 帧、low detail，费用很低）；codex 后端走 ChatGPT 订阅额度，无需 API key
 - 建议用户侧面拍摄、全身入镜，识别更准
