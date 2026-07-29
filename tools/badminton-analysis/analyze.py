@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""动作分析：抽取视频帧交给多模态 AI 模型，输出动作识别与质量反馈。
+"""羽毛球动作分析：抽取视频帧交给多模态 AI 模型，识别击球类型、分类计数并评估技术细节。
 
 两种后端：
     codex  本地 Codex CLI 客户端（默认；ChatGPT 账号登录，无需 API key）
     api    OpenAI 兼容 API（模型 gpt-5.6，需要 OPENAI_API_KEY）
 
 用法：
-    python3 analyze.py workout.mp4
-    python3 analyze.py workout.mp4 --backend api
-    python3 analyze.py workout.mp4 --json report.json --fps 2 --max-frames 30
+    python3 analyze.py rally.mp4
+    python3 analyze.py rally.mp4 --backend api
+    python3 analyze.py rally.mp4 --json report.json --fps 3 --max-frames 40
 
 依赖：
     pip install opencv-python
@@ -36,19 +36,21 @@ except ImportError:
 DEFAULT_API_MODEL = "gpt-5.6"
 
 PROMPT = """\
-你是一名专业健身教练。下面是从一段训练视频中按时间顺序均匀抽取的 {n} 帧画面，视频总长约 {duration} 秒。
+你是一名专业羽毛球教练。下面是从一段羽毛球训练视频中按时间顺序均匀抽取的 {n} 帧画面，视频总长约 {duration} 秒。
 
 请完成：
-1. 识别视频中的动作类型（深蹲、俯卧撑、开合跳等；无法识别时如实说明）
-2. 统计完整动作次数（注意帧是抽样的，按动作相位变化推断）
-3. 评估动作质量：下蹲/下压深度是否到位、躯干姿态、关节位置等
-4. 给出 1-3 条具体的改进建议
+1. 识别视频中出现的击球动作类型：高远球、杀球、吊球、平抽挡、挑球、网前搓放、发球（正手/反手）等；无法识别时如实说明
+2. 按类型统计完整击球次数（注意帧是抽样的，按架拍-引拍-击球的动作相位变化推断）
+3. 评估技术细节：
+   - 握拍与发力：是否正确的正/反手握拍、手腕手指发力还是大臂僵硬发力
+   - 架拍与转体：后场击球前是否及时架拍、侧身转体是否充分
+   - 击球点：是否在最高点、身体前上方
+   - 步法：启动垫步、并步/交叉步到位、击球后是否回中
+4. 给出 1-3 条最值得优先改进的建议
 
 只返回 JSON（不要包含其他文字），结构如下：
 {{
-  "exercise": "动作类型",
-  "reps": 次数（整数，无法判断则为 null）,
-  "good_form_reps": 动作标准的次数（整数，无法判断则为 null）,
+  "shots": [{{"type": "击球类型", "count": 次数}}],
   "form_issues": ["发现的问题，每条一句话"],
   "suggestions": ["改进建议，每条一句话"],
   "summary": "一句话总结"
@@ -109,7 +111,7 @@ def run_api_backend(frames, prompt, model):
         print("api 后端需要 openai 库：pip install openai", file=sys.stderr)
         sys.exit(1)
     if not os.environ.get("OPENAI_API_KEY"):
-        print("api 后端需要 OPENAI_API_KEY 环境变量；或改用 --backend codex 走本地客户端", file=sys.stderr)
+        print("api 后端需要 OPENAI_API_KEY 环境变量；或改用默认的 codex 后端走本地客户端", file=sys.stderr)
         sys.exit(1)
 
     content = [{"type": "text", "text": prompt}]
@@ -137,7 +139,7 @@ def run_codex_backend(frames, prompt, model):
         )
         sys.exit(1)
 
-    with tempfile.TemporaryDirectory(prefix="motion-analysis-") as tmp:
+    with tempfile.TemporaryDirectory(prefix="badminton-analysis-") as tmp:
         cmd = ["codex", "exec", "--skip-git-repo-check"]
         if model:
             cmd += ["-m", model]
@@ -176,11 +178,12 @@ def analyze(video_path, backend, model, sample_fps, max_frames):
 def print_report(report):
     model_label = report["model"] or "codex 默认模型"
     print(f"视频：{report['video']}（{report['duration_sec']} 秒，抽 {report['frames_analyzed']} 帧，{report['backend']}/{model_label}）")
-    print(f"动作类型：{report.get('exercise', '未识别')}")
-    reps = report.get("reps")
-    if reps is not None:
-        good = report.get("good_form_reps")
-        print(f"完成次数：{reps}" + (f"，其中动作标准：{good} 次" if good is not None else ""))
+    shots = report.get("shots") or []
+    if shots:
+        total = sum(s.get("count") or 0 for s in shots)
+        print(f"击球统计（共 {total} 次）：")
+        for s in shots:
+            print(f"  {s.get('type', '未知')}：{s.get('count', '?')} 次")
     for issue in report.get("form_issues") or []:
         print(f"问题：{issue}")
     for tip in report.get("suggestions") or []:
@@ -190,7 +193,7 @@ def print_report(report):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="视频动作分析（多模态 AI 模型）")
+    parser = argparse.ArgumentParser(description="羽毛球动作分析（多模态 AI 模型）")
     parser.add_argument("video", help="视频文件路径")
     parser.add_argument(
         "--backend",
@@ -199,8 +202,8 @@ def main():
         help="codex = 本地 Codex CLI 客户端（默认）；api = OpenAI 兼容接口（需 API key）",
     )
     parser.add_argument("--model", help=f"模型名（api 后端默认 {DEFAULT_API_MODEL}；codex 后端默认用客户端自身配置）")
-    parser.add_argument("--fps", type=float, default=2.0, help="抽帧频率，帧/秒（默认 2）")
-    parser.add_argument("--max-frames", type=int, default=30, help="最多送入模型的帧数（默认 30）")
+    parser.add_argument("--fps", type=float, default=3.0, help="抽帧频率，帧/秒（默认 3，挥拍与步法节奏较快）")
+    parser.add_argument("--max-frames", type=int, default=40, help="最多送入模型的帧数（默认 40）")
     parser.add_argument("--json", metavar="FILE", help="把结果另存为 JSON")
     args = parser.parse_args()
 

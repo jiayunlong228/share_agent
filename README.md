@@ -19,9 +19,9 @@ cd share_agent
 python3 cli/share.py list
 
 # 安装到你的 AI Agent（默认装到 ~/.claude/skills/）
-python3 cli/share.py install motion-analysis
-python3 cli/share.py install motion-analysis --agent codex   # 装到 ~/.codex/skills/
-python3 cli/share.py install motion-analysis --to /some/dir  # 自定义目录
+python3 cli/share.py install tennis-analysis
+python3 cli/share.py install tennis-analysis --agent codex   # 装到 ~/.codex/skills/
+python3 cli/share.py install tennis-analysis --to /some/dir  # 自定义目录
 
 # 只拉取不安装（外部工具 clone 到 workspace/）
 python3 cli/share.py pull <tool>
@@ -30,13 +30,14 @@ python3 cli/share.py pull <tool>
 python3 cli/share.py star --all
 ```
 
-装好后，直接在 Agent 里说「帮我分析这段深蹲视频」，Agent 会自动调用对应 Skill。
+装好后，直接在 Agent 里说「帮我分析这段网球视频」，Agent 会自动调用对应 Skill。
 
 ## 内置 Skill
 
 | Skill | 说明 |
 |-------|------|
-| [motion-analysis](tools/motion-analysis/) | 视频动作分析：抽帧交给多模态 AI 模型（默认 gpt-5.6）识别动作、计数并评估质量 |
+| [tennis-analysis](tools/tennis-analysis/) | 网球动作分析：识别正手/反手/发球等击球类型并分类计数，评估引拍、击球点、随挥与步法 |
+| [badminton-analysis](tools/badminton-analysis/) | 羽毛球动作分析：识别高远球/杀球/吊球等击球类型并分类计数，评估握拍发力、架拍转体与步法回中 |
 
 ## 参与共建
 

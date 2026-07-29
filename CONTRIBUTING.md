@@ -6,7 +6,7 @@
 
 每个工具目录必须包含：
 
-- `SKILL.md`：带 YAML frontmatter（`name`、`description`），正文写清使用时机、命令和输出解读——这是 Agent 读的说明书。参考 [tools/motion-analysis/SKILL.md](tools/motion-analysis/SKILL.md)
+- `SKILL.md`：带 YAML frontmatter（`name`、`description`），正文写清使用时机、命令和输出解读——这是 Agent 读的说明书。参考 [tools/tennis-analysis/SKILL.md](tools/tennis-analysis/SKILL.md)
 - `README.md`：给人读的说明（做什么、装依赖、怎么跑）
 - 可直接运行的入口脚本
 

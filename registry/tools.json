@@ -2,12 +2,20 @@
   "$schema_note": "格式说明见 CONTRIBUTING.md；name 唯一，type 为 builtin 或 external",
   "tools": [
     {
-      "name": "motion-analysis",
+      "name": "tennis-analysis",
       "type": "builtin",
-      "path": "tools/motion-analysis",
+      "path": "tools/tennis-analysis",
       "author": "jiayunlong",
-      "description": "视频动作分析：抽帧交给多模态 AI 模型（默认 gpt-5.6），识别动作类型、计数并评估动作质量",
-      "tags": ["health", "fitness", "video", "ai"]
+      "description": "网球动作分析：抽帧交给多模态 AI 模型，识别正手/反手/发球等击球类型并分类计数，评估引拍、击球点、随挥与步法",
+      "tags": ["sports", "tennis", "video", "ai"]
+    },
+    {
+      "name": "badminton-analysis",
+      "type": "builtin",
+      "path": "tools/badminton-analysis",
+      "author": "jiayunlong",
+      "description": "羽毛球动作分析：抽帧交给多模态 AI 模型，识别高远球/杀球/吊球等击球类型并分类计数，评估握拍发力、架拍转体与步法回中",
+      "tags": ["sports", "badminton", "video", "ai"]
     }
   ]
 }
