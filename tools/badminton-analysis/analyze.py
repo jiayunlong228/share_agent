@@ -143,13 +143,15 @@ def run_codex_backend(frames, prompt, model):
         cmd = ["codex", "exec", "--skip-git-repo-check"]
         if model:
             cmd += ["-m", model]
+        paths = []
         for i, jpeg in enumerate(frames):
             path = Path(tmp) / f"frame-{i:03d}.jpg"
             path.write_bytes(jpeg)
-            cmd += ["-i", str(path)]
-        cmd.append(prompt)
+            paths.append(str(path))
+        # -i 是可变参数，图片用逗号连接一次传入；提示词走 stdin，避免被 -i 吞掉
+        cmd += ["-i", ",".join(paths)]
 
-        result = subprocess.run(cmd, capture_output=True, text=True)
+        result = subprocess.run(cmd, input=prompt, capture_output=True, text=True)
         if result.returncode != 0:
             print(f"codex 调用失败：{result.stderr.strip() or result.stdout.strip()}", file=sys.stderr)
             sys.exit(1)
