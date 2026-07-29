@@ -1,0 +1,13 @@
+{
+  "$schema_note": "格式说明见 CONTRIBUTING.md；name 唯一，type 为 builtin 或 external",
+  "tools": [
+    {
+      "name": "motion-analysis",
+      "type": "builtin",
+      "path": "tools/motion-analysis",
+      "author": "jiayunlong",
+      "description": "视频动作分析：基于 MediaPipe 的姿态关键点提取、深蹲计数与关节角度反馈",
+      "tags": ["health", "fitness", "video"]
+    }
+  ]
+}
