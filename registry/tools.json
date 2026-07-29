@@ -6,8 +6,8 @@
       "type": "builtin",
       "path": "tools/motion-analysis",
       "author": "jiayunlong",
-      "description": "视频动作分析：基于 MediaPipe 的姿态关键点提取、深蹲计数与关节角度反馈",
-      "tags": ["health", "fitness", "video"]
+      "description": "视频动作分析：抽帧交给多模态 AI 模型（默认 gpt-5.6），识别动作类型、计数并评估动作质量",
+      "tags": ["health", "fitness", "video", "ai"]
     }
   ]
 }

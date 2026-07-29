@@ -1,121 +1,144 @@
 #!/usr/bin/env python3
-"""动作分析：读取一段视频，基于 MediaPipe Pose 输出深蹲计数与关节角度反馈。
+"""动作分析：抽取视频帧交给多模态 AI 模型（默认 gpt-5.6），输出动作识别与质量反馈。
 
 用法：
     python3 analyze.py workout.mp4
     python3 analyze.py workout.mp4 --json report.json
+    python3 analyze.py workout.mp4 --model gpt-5.6 --fps 2 --max-frames 30
 
-依赖：
-    pip install mediapipe opencv-python
+依赖与配置：
+    pip install openai opencv-python
+    export OPENAI_API_KEY=sk-...
+    # 可选：OPENAI_BASE_URL 指向任意 OpenAI 兼容服务
 """
 
 import argparse
+import base64
 import json
-import math
+import os
 import sys
 
 try:
     import cv2
-    import mediapipe as mp
+    from openai import OpenAI
 except ImportError:
-    print("缺少依赖，请先安装：pip install mediapipe opencv-python", file=sys.stderr)
+    print("缺少依赖，请先安装：pip install openai opencv-python", file=sys.stderr)
     sys.exit(1)
 
-# MediaPipe Pose 关键点索引
-HIP, KNEE, ANKLE, SHOULDER = 24, 26, 28, 12  # 右侧
+DEFAULT_MODEL = "gpt-5.6"
 
-SQUAT_DOWN_ANGLE = 100  # 膝角小于该值视为蹲下
-SQUAT_UP_ANGLE = 160    # 膝角大于该值视为站起
-DEPTH_GOOD_ANGLE = 90   # 蹲到该深度视为标准
+PROMPT = """\
+你是一名专业健身教练。下面是从一段训练视频中按时间顺序均匀抽取的 {n} 帧画面，视频总长约 {duration} 秒。
+
+请完成：
+1. 识别视频中的动作类型（深蹲、俯卧撑、开合跳等；无法识别时如实说明）
+2. 统计完整动作次数（注意帧是抽样的，按动作相位变化推断）
+3. 评估动作质量：下蹲/下压深度是否到位、躯干姿态、关节位置等
+4. 给出 1-3 条具体的改进建议
+
+只返回 JSON（不要包含其他文字），结构如下：
+{{
+  "exercise": "动作类型",
+  "reps": 次数（整数，无法判断则为 null）,
+  "good_form_reps": 动作标准的次数（整数，无法判断则为 null）,
+  "form_issues": ["发现的问题，每条一句话"],
+  "suggestions": ["改进建议，每条一句话"],
+  "summary": "一句话总结"
+}}"""
 
 
-def angle(a, b, c):
-    """三点夹角（度），b 为顶点。"""
-    ba = (a[0] - b[0], a[1] - b[1])
-    bc = (c[0] - b[0], c[1] - b[1])
-    dot = ba[0] * bc[0] + ba[1] * bc[1]
-    norm = math.hypot(*ba) * math.hypot(*bc)
-    if norm == 0:
-        return 180.0
-    return math.degrees(math.acos(max(-1.0, min(1.0, dot / norm))))
-
-
-def analyze(video_path):
+def extract_frames(video_path, sample_fps, max_frames, max_side=768):
+    """按 sample_fps 均匀抽帧，返回 (JPEG bytes 列表, 视频时长秒)。"""
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         print(f"无法打开视频：{video_path}", file=sys.stderr)
         sys.exit(1)
 
-    pose = mp.solutions.pose.Pose(model_complexity=1)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    video_fps = cap.get(cv2.CAP_PROP_FPS) or 30
+    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+    duration = total / video_fps if total else 0
 
-    reps = 0
-    state = "up"  # up / down
-    min_knee_angle_this_rep = 180.0
-    rep_depths = []
-    back_angles = []
-    frame_idx = 0
+    step = max(1, round(video_fps / sample_fps))
+    indices = list(range(0, total, step))
+    if len(indices) > max_frames:  # 超出上限时在全片范围内均匀重采样
+        indices = [indices[i * len(indices) // max_frames] for i in range(max_frames)]
 
-    while True:
+    frames = []
+    for idx in indices:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
         ok, frame = cap.read()
         if not ok:
-            break
-        frame_idx += 1
-
-        result = pose.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
-        if not result.pose_landmarks:
             continue
-        lm = result.pose_landmarks.landmark
-        pts = {i: (lm[i].x, lm[i].y) for i in (HIP, KNEE, ANKLE, SHOULDER)}
-        if any(lm[i].visibility < 0.5 for i in (HIP, KNEE, ANKLE)):
-            continue
-
-        knee_angle = angle(pts[HIP], pts[KNEE], pts[ANKLE])
-        back_angles.append(angle(pts[SHOULDER], pts[HIP], pts[KNEE]))
-        min_knee_angle_this_rep = min(min_knee_angle_this_rep, knee_angle)
-
-        if state == "up" and knee_angle < SQUAT_DOWN_ANGLE:
-            state = "down"
-        elif state == "down" and knee_angle > SQUAT_UP_ANGLE:
-            state = "up"
-            reps += 1
-            rep_depths.append(min_knee_angle_this_rep)
-            min_knee_angle_this_rep = 180.0
-
+        h, w = frame.shape[:2]
+        scale = max_side / max(h, w)
+        if scale < 1:
+            frame = cv2.resize(frame, (int(w * scale), int(h * scale)))
+        ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+        if ok:
+            frames.append(buf.tobytes())
     cap.release()
-    pose.close()
 
-    good_depth = sum(1 for d in rep_depths if d <= DEPTH_GOOD_ANGLE)
-    return {
-        "video": video_path,
-        "duration_sec": round(frame_idx / fps, 1),
-        "squat_reps": reps,
-        "good_depth_reps": good_depth,
-        "rep_min_knee_angles": [round(d, 1) for d in rep_depths],
-        "avg_back_angle": round(sum(back_angles) / len(back_angles), 1) if back_angles else None,
-    }
+    if not frames:
+        print("未能从视频中抽取到任何帧", file=sys.stderr)
+        sys.exit(1)
+    return frames, round(duration, 1)
+
+
+def analyze(video_path, model, sample_fps, max_frames):
+    if not os.environ.get("OPENAI_API_KEY"):
+        print("请先设置 OPENAI_API_KEY 环境变量", file=sys.stderr)
+        sys.exit(1)
+
+    frames, duration = extract_frames(video_path, sample_fps, max_frames)
+    print(f"已抽取 {len(frames)} 帧，交给 {model} 分析……", file=sys.stderr)
+
+    content = [{"type": "text", "text": PROMPT.format(n=len(frames), duration=duration)}]
+    for jpeg in frames:
+        b64 = base64.b64encode(jpeg).decode()
+        content.append({
+            "type": "image_url",
+            "image_url": {"url": f"data:image/jpeg;base64,{b64}", "detail": "low"},
+        })
+
+    client = OpenAI()
+    response = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": content}],
+        response_format={"type": "json_object"},
+    )
+    report = json.loads(response.choices[0].message.content)
+    report["video"] = video_path
+    report["duration_sec"] = duration
+    report["model"] = model
+    report["frames_analyzed"] = len(frames)
+    return report
 
 
 def print_report(report):
-    print(f"视频：{report['video']}（{report['duration_sec']} 秒）")
-    print(f"深蹲次数：{report['squat_reps']}，其中蹲到标准深度（膝角 ≤ {DEPTH_GOOD_ANGLE}°）：{report['good_depth_reps']} 次")
-    if report["rep_min_knee_angles"]:
-        print(f"每次最低膝角：{report['rep_min_knee_angles']}")
-    if report["avg_back_angle"] is not None:
-        print(f"平均躯干-大腿夹角：{report['avg_back_angle']}°")
-        if report["avg_back_angle"] < 45:
-            print("提示：上身前倾较大，注意挺胸、收紧核心")
-    if report["squat_reps"] and report["good_depth_reps"] < report["squat_reps"]:
-        print("提示：部分动作深度不足，试着蹲到大腿与地面平行")
+    print(f"视频：{report['video']}（{report['duration_sec']} 秒，抽 {report['frames_analyzed']} 帧，模型 {report['model']}）")
+    print(f"动作类型:{report.get('exercise', '未识别')}")
+    reps = report.get("reps")
+    if reps is not None:
+        good = report.get("good_form_reps")
+        print(f"完成次数：{reps}" + (f"，其中动作标准：{good} 次" if good is not None else ""))
+    for issue in report.get("form_issues") or []:
+        print(f"问题：{issue}")
+    for tip in report.get("suggestions") or []:
+        print(f"建议：{tip}")
+    if report.get("summary"):
+        print(f"总结：{report['summary']}")
 
 
 def main():
-    parser = argparse.ArgumentParser(description="视频动作分析（深蹲）")
+    parser = argparse.ArgumentParser(description="视频动作分析（多模态 AI 模型）")
     parser.add_argument("video", help="视频文件路径")
+    parser.add_argument("--model", default=DEFAULT_MODEL, help=f"模型名（默认 {DEFAULT_MODEL}）")
+    parser.add_argument("--fps", type=float, default=2.0, help="抽帧频率，帧/秒（默认 2）")
+    parser.add_argument("--max-frames", type=int, default=30, help="最多送入模型的帧数（默认 30）")
     parser.add_argument("--json", metavar="FILE", help="把结果另存为 JSON")
     args = parser.parse_args()
 
-    report = analyze(args.video)
+    report = analyze(args.video, args.model, args.fps, args.max_frames)
     print_report(report)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as f:

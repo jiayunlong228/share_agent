@@ -36,7 +36,7 @@ python3 cli/share.py star --all
 
 | Skill | 说明 |
 |-------|------|
-| [motion-analysis](tools/motion-analysis/) | 视频动作分析：深蹲计数、下蹲深度与姿态反馈，服务日常健身 |
+| [motion-analysis](tools/motion-analysis/) | 视频动作分析：抽帧交给多模态 AI 模型（默认 gpt-5.6）识别动作、计数并评估质量 |
 
 ## 参与共建
 
