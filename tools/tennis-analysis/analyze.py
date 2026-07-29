@@ -283,7 +283,12 @@ def print_report(report):
 
 def main():
     parser = argparse.ArgumentParser(description="网球动作分析（多模态 AI 模型）")
-    parser.add_argument("video", help="视频文件路径")
+    parser.add_argument("video", nargs="?", help="视频文件路径")
+    parser.add_argument(
+        "--render",
+        metavar="REPORT_JSON",
+        help="不重新分析，直接渲染一份已保存的 report.json",
+    )
     parser.add_argument(
         "--backend",
         choices=["api", "codex"],
@@ -301,6 +306,13 @@ def main():
         help="把结果另存为 JSON；不带路径时存到视频同目录（<视频名>.report.json）",
     )
     args = parser.parse_args()
+
+    if args.render:
+        with open(args.render, encoding="utf-8") as f:
+            print_report(json.load(f))
+        return
+    if not args.video:
+        parser.error("需要视频路径；或用 --render <report.json> 渲染已有报告")
 
     report = analyze(args.video, args.backend, args.model, args.fps, args.max_frames)
     print_report(report)
