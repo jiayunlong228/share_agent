@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Share Agent CLI：浏览 / 拉取 / star 社区工具。
+"""Share Agent CLI：浏览 / 拉取 / 安装 / star 社区 Skill。
 
 用法：
     python3 cli/share.py list
-    python3 cli/share.py pull <name> [--mirror <prefix>]
+    python3 cli/share.py pull <name>
+    python3 cli/share.py install <name> [--to <目录>]
     python3 cli/share.py star <name> | --all
 
 仅依赖 Python 标准库；star 功能需要已登录的 gh CLI。
@@ -20,21 +21,19 @@ from urllib.parse import urlparse
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REGISTRY_PATH = REPO_ROOT / "registry" / "tools.json"
 WORKSPACE = REPO_ROOT / "workspace"
-USER_CONFIG_PATH = Path.home() / ".share_agent.json"
+
+# 各 AI Agent 的 Skill 目录；install --agent 可选值
+AGENT_SKILL_DIRS = {
+    "claude": Path.home() / ".claude" / "skills",
+    "codex": Path.home() / ".codex" / "skills",
+    "project": Path.cwd() / ".claude" / "skills",
+}
+DEFAULT_AGENT = "claude"
 
 
 def load_registry():
     with open(REGISTRY_PATH, encoding="utf-8") as f:
         return json.load(f)["tools"]
-
-
-def load_user_config():
-    if USER_CONFIG_PATH.exists():
-        try:
-            return json.loads(USER_CONFIG_PATH.read_text(encoding="utf-8"))
-        except json.JSONDecodeError:
-            print(f"警告：{USER_CONFIG_PATH} 不是合法 JSON，已忽略", file=sys.stderr)
-    return {}
 
 
 def find_tool(tools, name):
@@ -55,6 +54,14 @@ def repo_owner_and_name(repo_url):
     return parts[0], parts[1]
 
 
+def tool_local_dir(tool):
+    """返回工具在本地的目录；外部工具未拉取时返回 None。"""
+    if tool["type"] == "builtin":
+        return REPO_ROOT / tool["path"]
+    dest = WORKSPACE / tool["name"]
+    return dest if dest.exists() else None
+
+
 def cmd_list(args):
     tools = load_registry()
     if not tools:
@@ -66,28 +73,52 @@ def cmd_list(args):
         print(f"{tool['name']:<{width}}  [{kind}] @{tool['author']}  {tool['description']}")
 
 
-def cmd_pull(args):
-    tool = find_tool(load_registry(), args.name)
-
+def pull_tool(tool):
     if tool["type"] == "builtin":
         print(f"“{tool['name']}” 是内置组件，代码就在本仓库：{tool['path']}/")
-        print(f"使用说明见 {tool['path']}/README.md")
-        return
-
-    mirror = args.mirror or load_user_config().get("mirror", "")
-    repo_url = tool["repo"]
-    clone_url = mirror.rstrip("/") + "/" + repo_url if mirror else repo_url
+        return REPO_ROOT / tool["path"]
 
     dest = WORKSPACE / tool["name"]
     if dest.exists():
         print(f"{dest} 已存在，执行 git pull 更新……")
         subprocess.run(["git", "-C", str(dest), "pull", "--ff-only"], check=True)
-        return
+        return dest
 
     WORKSPACE.mkdir(exist_ok=True)
-    print(f"clone {clone_url} -> {dest}")
-    subprocess.run(["git", "clone", clone_url, str(dest)], check=True)
-    print(f"完成。使用说明见 {dest}/README.md")
+    print(f"clone {tool['repo']} -> {dest}")
+    subprocess.run(["git", "clone", tool["repo"], str(dest)], check=True)
+    return dest
+
+
+def cmd_pull(args):
+    tool = find_tool(load_registry(), args.name)
+    src = pull_tool(tool)
+    print(f"完成。使用说明见 {src}/README.md")
+
+
+def cmd_install(args):
+    tool = find_tool(load_registry(), args.name)
+    src = tool_local_dir(tool) or pull_tool(tool)
+
+    if not (src / "SKILL.md").exists():
+        print(f"警告：{tool['name']} 缺少 SKILL.md，安装后 Agent 可能无法自动识别", file=sys.stderr)
+
+    if args.to:
+        target_root = Path(args.to).expanduser()
+    else:
+        target_root = AGENT_SKILL_DIRS[args.agent]
+
+    dest = target_root / tool["name"]
+    if dest.exists():
+        if not args.force:
+            print(f"{dest} 已存在，使用 --force 覆盖", file=sys.stderr)
+            sys.exit(1)
+        shutil.rmtree(dest)
+
+    target_root.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+    print(f"已安装：{dest}")
+    print("在支持 Agent Skills 的工具（如 Claude Code）中即可直接使用该 Skill")
 
 
 def star_repo(repo_url):
@@ -134,15 +165,26 @@ def cmd_star(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(prog="share", description="Share Agent 社区工具 CLI")
+    parser = argparse.ArgumentParser(prog="share", description="Share Agent 社区 Skill CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     sub.add_parser("list", help="列出注册表中的所有工具").set_defaults(func=cmd_list)
 
     p_pull = sub.add_parser("pull", help="拉取一个工具到 workspace/")
     p_pull.add_argument("name", help="工具名")
-    p_pull.add_argument("--mirror", help="镜像前缀，如 https://ghproxy.com/")
     p_pull.set_defaults(func=cmd_pull)
+
+    p_install = sub.add_parser("install", help="把工具作为 Skill 安装到 AI Agent 的技能目录")
+    p_install.add_argument("name", help="工具名")
+    p_install.add_argument(
+        "--agent",
+        choices=sorted(AGENT_SKILL_DIRS),
+        default=DEFAULT_AGENT,
+        help=f"目标 Agent（默认 {DEFAULT_AGENT}）",
+    )
+    p_install.add_argument("--to", metavar="DIR", help="自定义安装目录（覆盖 --agent）")
+    p_install.add_argument("--force", action="store_true", help="已存在时覆盖")
+    p_install.set_defaults(func=cmd_install)
 
     p_star = sub.add_parser("star", help="给贡献者的仓库点 star（需要 gh CLI）")
     p_star.add_argument("name", nargs="?", help="工具名")

@@ -1,57 +1,56 @@
-# Share Agent — AI 生活工具共建平台
+# Share Agent — AI 生活 Skill 共建平台
 
-一个 **UGC 共建** 的开源平台：大家把自己做的 AI 生活小工具（Agent、脚本、组件）分享到这里，其他人一条命令拉下来就能用。
+一个 **UGC 共建** 的开源平台：大家把自己做的 AI 生活小工具打包成 **Agent Skill**（`SKILL.md` + 脚本）分享到这里，其他人一条命令装进自己的 AI Agent（Claude Code、Codex 等）就能用。
 
 **仓库本身就是平台**：
 
-- 贡献者把工具登记进 [`registry/tools.json`](registry/tools.json)（内置组件直接放进 `tools/`，外部工具登记自己的 GitHub 仓库地址即可）
-- 使用者通过 `share` CLI 浏览、拉取工具
+- 每个工具都是一个 Skill：`SKILL.md` 告诉 Agent 何时用、怎么用，脚本负责干活——纯文件形态，天然适配各种支持 Skills 的 AI Agent
+- 贡献者把 Skill 登记进 [`registry/tools.json`](registry/tools.json)（代码放本仓库 `tools/`，或登记自己的 GitHub 仓库）
+- 使用者通过 `share` CLI 浏览、拉取、安装
 - 平台鼓励互相支持：一条命令给所有贡献者的仓库点 star ⭐
 
 ## 快速开始
 
 ```bash
-git clone https://github.com/<org>/share_agent.git
+git clone <本仓库地址>
 cd share_agent
 
-# 浏览所有工具
+# 浏览所有 Skill
 python3 cli/share.py list
 
-# 拉取某个工具（外部工具会 clone 到 workspace/ 目录）
-python3 cli/share.py pull motion-analysis
+# 安装到你的 AI Agent（默认装到 ~/.claude/skills/）
+python3 cli/share.py install motion-analysis
+python3 cli/share.py install motion-analysis --agent codex   # 装到 ~/.codex/skills/
+python3 cli/share.py install motion-analysis --to /some/dir  # 自定义目录
+
+# 只拉取不安装（外部工具 clone 到 workspace/）
+python3 cli/share.py pull <tool>
 
 # 给所有贡献者的仓库点 star（需要安装并登录 gh CLI）
 python3 cli/share.py star --all
 ```
 
-### 国内网络加速
+装好后，直接在 Agent 里说「帮我分析这段深蹲视频」，Agent 会自动调用对应 Skill。
 
-拉取外部仓库时可以加镜像前缀：
+## 内置 Skill
 
-```bash
-python3 cli/share.py pull <tool> --mirror https://ghproxy.com/
-```
-
-也可以写进 `~/.share_agent.json`：
-
-```json
-{ "mirror": "https://ghproxy.com/" }
-```
-
-## 内置组件
-
-| 工具 | 说明 |
-|------|------|
-| [motion-analysis](tools/motion-analysis/) | 视频动作分析：姿态关键点、深蹲计数与关节角度反馈，服务日常健身 |
+| Skill | 说明 |
+|-------|------|
+| [motion-analysis](tools/motion-analysis/) | 视频动作分析：深蹲计数、下蹲深度与姿态反馈，服务日常健身 |
 
 ## 参与共建
 
 看 [CONTRIBUTING.md](CONTRIBUTING.md)——两种方式：
 
-1. **内置组件**：把工具代码放进 `tools/<你的工具名>/`，附上 README，登记进注册表
-2. **外部仓库**：工具放在你自己的 GitHub 仓库里，只需要在注册表里登记一条记录
+1. **内置 Skill**：把 `SKILL.md` + 脚本放进 `tools/<你的工具名>/`，登记进注册表
+2. **外部仓库**：Skill 放在你自己的 GitHub 仓库里，只需要在注册表里登记一条记录
 
 ## 愿景
 
 - 用 AI 辅助生活的小工具越来越多，但散落各处；这里做一个统一入口，共建共享
-- 先以 GitHub 开源仓库为载体跑通模式，未来再考虑云端托管 / 国内镜像分发 / App 化
+- Skill（markdown + 脚本）是目前最通用的 Agent 能力分发形态，不绑定任何单一 Agent
+- 先以 GitHub 开源仓库为载体跑通模式，未来再考虑云端托管 / App 化
+
+## License
+
+[MIT](LICENSE)

@@ -1,20 +1,28 @@
 # 参与共建
 
-欢迎分享你做的 AI 生活工具！两种贡献方式，选一种即可。
+欢迎分享你做的 AI 生活工具！工具以 **Agent Skill** 形态分发：一个目录，包含 `SKILL.md`（告诉 AI Agent 何时用、怎么用）和干活的脚本。两种贡献方式，选一种即可。
 
-## 方式一：内置组件（代码放本仓库）
+## Skill 格式
+
+每个工具目录必须包含：
+
+- `SKILL.md`：带 YAML frontmatter（`name`、`description`），正文写清使用时机、命令和输出解读——这是 Agent 读的说明书。参考 [tools/motion-analysis/SKILL.md](tools/motion-analysis/SKILL.md)
+- `README.md`：给人读的说明（做什么、装依赖、怎么跑）
+- 可直接运行的入口脚本
+
+`description` 要写清"什么场景下用"，Agent 靠它决定何时触发这个 Skill。
+
+## 方式一：内置 Skill（代码放本仓库）
 
 1. Fork 本仓库
-2. 在 `tools/<你的工具名>/` 下放入代码，必须包含：
-   - `README.md`：工具做什么、怎么装依赖、怎么运行
-   - 可直接运行的入口（脚本或命令）
+2. 在 `tools/<你的工具名>/` 下放入上述文件
 3. 在 `registry/tools.json` 追加一条记录（见下方格式）
 4. 提 Pull Request
 
 ## 方式二：外部仓库（代码放你自己的 GitHub 仓库）
 
-工具留在你自己的仓库里，只需在 `registry/tools.json` 登记一条记录并提 PR。
-使用者会通过 `share pull` 把你的仓库 clone 下来，也可以通过 `share star` 给你的仓库点 star。
+Skill 留在你自己的仓库里（仓库根目录放 `SKILL.md`），只需在 `registry/tools.json` 登记一条记录并提 PR。
+使用者会通过 `share install` 把你的仓库装进自己的 Agent，也可以通过 `share star` 给你的仓库点 star。
 
 ## 注册表格式
 
@@ -46,6 +54,7 @@
 ## 收录标准
 
 - 服务真实的生活场景（健康、饮食、出行、家庭、学习……）
+- 包含合格的 `SKILL.md`，装进 Agent 后能被正确触发
 - 有清晰的 README，别人拉下来能跑起来
 - 开源许可（建议 MIT / Apache-2.0）
 - 不含恶意代码、不采集用户隐私数据
