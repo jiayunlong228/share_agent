@@ -12,7 +12,7 @@
 ## 快速开始
 
 ```bash
-git clone <本仓库地址>
+git clone https://github.com/jiayunlong228/share_agent.git
 cd share_agent
 
 # 浏览所有 Skill
