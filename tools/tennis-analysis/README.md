@@ -33,7 +33,7 @@ export OPENAI_API_KEY=sk-...
 ```bash
 python3 analyze.py rally.mp4                           # Codex 客户端后端（默认），无需 API key
 python3 analyze.py rally.mp4 --backend api             # API 后端（gpt-5.6）
-python3 analyze.py rally.mp4 --json report.json        # 另存 JSON 报告
+python3 analyze.py rally.mp4 --json                    # 报告存到视频同目录（<视频名>.report.json）
 python3 analyze.py rally.mp4 --fps 4 --max-frames 50   # 节奏快的对拉可调高抽帧
 ```
 

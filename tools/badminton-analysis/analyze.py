@@ -206,15 +206,22 @@ def main():
     parser.add_argument("--model", help=f"模型名（api 后端默认 {DEFAULT_API_MODEL}；codex 后端默认用客户端自身配置）")
     parser.add_argument("--fps", type=float, default=3.0, help="抽帧频率，帧/秒（默认 3，挥拍与步法节奏较快）")
     parser.add_argument("--max-frames", type=int, default=40, help="最多送入模型的帧数（默认 40）")
-    parser.add_argument("--json", metavar="FILE", help="把结果另存为 JSON")
+    parser.add_argument(
+        "--json",
+        metavar="FILE",
+        nargs="?",
+        const=True,
+        help="把结果另存为 JSON；不带路径时存到视频同目录（<视频名>.report.json）",
+    )
     args = parser.parse_args()
 
     report = analyze(args.video, args.backend, args.model, args.fps, args.max_frames)
     print_report(report)
     if args.json:
-        with open(args.json, "w", encoding="utf-8") as f:
+        json_path = Path(args.video).with_suffix(".report.json") if args.json is True else Path(args.json)
+        with open(json_path, "w", encoding="utf-8") as f:
             json.dump(report, f, ensure_ascii=False, indent=2)
-        print(f"报告已保存：{args.json}")
+        print(f"报告已保存：{json_path}")
 
 
 if __name__ == "__main__":
