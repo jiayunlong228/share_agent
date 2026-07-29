@@ -13,16 +13,16 @@ description: 用多模态 AI 模型（默认 gpt-5.6）分析健身训练视频�
 
 1. 基础依赖：`pip install opencv-python`（缺失时先安装）
 2. 选择后端（按可用性自动选择，二者都问一下用户偏好也可以）：
-   - **api**（默认）：需要 `pip install openai` 且已设置 `OPENAI_API_KEY`；未设置时提示用户配置，不要替用户编造密钥。自建/代理服务用 `OPENAI_BASE_URL`
-   - **codex**：本地已安装并登录 Codex CLI（`codex login`，ChatGPT 账号），无需 API key。检测方式：`which codex`
+   - **codex**（默认）：本地已安装并登录 Codex CLI（`codex login`，ChatGPT 账号），无需 API key。检测方式：`which codex`
+   - **api**：需要 `pip install openai` 且已设置 `OPENAI_API_KEY`；未设置时提示用户配置，不要替用户编造密钥。自建/代理服务用 `OPENAI_BASE_URL`
 
 ## 使用方法
 
 运行分析脚本（脚本与本文件同目录）：
 
 ```bash
-python3 analyze.py <视频路径> --json report.json                 # api 后端
-python3 analyze.py <视频路径> --backend codex --json report.json # codex 客户端后端
+python3 analyze.py <视频路径> --json report.json               # codex 客户端后端（默认）
+python3 analyze.py <视频路径> --backend api --json report.json # api 后端
 ```
 
 可选参数：`--model`（api 后端默认 gpt-5.6；codex 后端默认用客户端自身配置）、`--fps`（抽帧频率，默认 2）、`--max-frames`（帧数上限，默认 30）。

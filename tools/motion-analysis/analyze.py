@@ -2,12 +2,12 @@
 """动作分析：抽取视频帧交给多模态 AI 模型，输出动作识别与质量反馈。
 
 两种后端：
-    api    OpenAI 兼容 API（默认，模型 gpt-5.6，需要 OPENAI_API_KEY）
-    codex  本地 Codex CLI 客户端（ChatGPT 账号登录，无需 API key）
+    codex  本地 Codex CLI 客户端（默认；ChatGPT 账号登录，无需 API key）
+    api    OpenAI 兼容 API（模型 gpt-5.6，需要 OPENAI_API_KEY）
 
 用法：
     python3 analyze.py workout.mp4
-    python3 analyze.py workout.mp4 --backend codex
+    python3 analyze.py workout.mp4 --backend api
     python3 analyze.py workout.mp4 --json report.json --fps 2 --max-frames 30
 
 依赖：
@@ -195,8 +195,8 @@ def main():
     parser.add_argument(
         "--backend",
         choices=["api", "codex"],
-        default="api",
-        help="api = OpenAI 兼容接口（需 API key）；codex = 本地 Codex CLI 客户端（默认 api）",
+        default="codex",
+        help="codex = 本地 Codex CLI 客户端（默认）；api = OpenAI 兼容接口（需 API key）",
     )
     parser.add_argument("--model", help=f"模型名（api 后端默认 {DEFAULT_API_MODEL}；codex 后端默认用客户端自身配置）")
     parser.add_argument("--fps", type=float, default=2.0, help="抽帧频率，帧/秒（默认 2）")
