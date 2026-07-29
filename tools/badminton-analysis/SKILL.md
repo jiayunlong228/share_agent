@@ -29,11 +29,15 @@ python3 analyze.py <视频路径> --backend api --json report.json # api 后端
 
 ## 输出解读
 
-读取 stdout 摘要或 report.json，向用户解读：
+读取 stdout 报告或 report.json，向用户解读：
 
-- `shots`：按击球类型分类的次数统计（高远球、杀球、吊球、平抽挡、挑球、网前搓放、发球等）
-- `form_issues`：技术问题（握拍与手腕发力、架拍时机、侧身转体、击球点高度、步法回中）
-- `suggestions`：按优先级给出的改进建议
+- `shots`：按击球类型分类的次数统计与质量点评（count 为 0 的类型可忽略）
+- `scores`：五个技术维度评分（1-10）：grip_power 握拍发力、preparation 架拍准备、body_rotation 转体侧身、contact_point 击球点、footwork 步法回中
+- `overall_score` / `level_estimate`：综合评分与水平估计
+- `strengths` / `form_issues`：亮点与技术问题
+- `key_moments`：带时间戳的关键时刻，可引导用户拖动进度条对照回看
+- `suggestions`：按优先级排序的改进建议
+- `drills`：训练处方（练习名、做法、练习量），适合用户问"我该怎么练"时展开
 - `summary`：一句话总结
 
 ## 注意事项

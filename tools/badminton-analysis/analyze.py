@@ -6,9 +6,9 @@
     api    OpenAI 兼容 API（模型 gpt-5.6，需要 OPENAI_API_KEY）
 
 用法：
-    python3 analyze.py rally.mp4
-    python3 analyze.py rally.mp4 --backend api
-    python3 analyze.py rally.mp4 --json report.json --fps 3 --max-frames 40
+    python3 analyze.py training.mp4
+    python3 analyze.py training.mp4 --backend api
+    python3 analyze.py training.mp4 --json --fps 3 --max-frames 40
 
 依赖：
     pip install opencv-python
@@ -35,30 +35,44 @@ except ImportError:
 
 DEFAULT_API_MODEL = "gpt-5.6"
 
+SCORE_KEYS = [
+    ("grip_power", "握拍发力"),
+    ("preparation", "架拍准备"),
+    ("body_rotation", "转体侧身"),
+    ("contact_point", "击球点"),
+    ("footwork", "步法回中"),
+]
+
 PROMPT = """\
 你是一名专业羽毛球教练。下面是从一段羽毛球训练视频中按时间顺序均匀抽取的 {n} 帧画面，视频总长约 {duration} 秒。
+各帧对应的时间点（秒）依次为：{timestamps}
 
-请完成：
-1. 识别视频中出现的击球动作类型：高远球、杀球、吊球、平抽挡、挑球、网前搓放、发球（正手/反手）等；无法识别时如实说明
-2. 按类型统计完整击球次数（注意帧是抽样的，按架拍-引拍-击球的动作相位变化推断）
-3. 评估技术细节：
-   - 握拍与发力：是否正确的正/反手握拍、手腕手指发力还是大臂僵硬发力
-   - 架拍与转体：后场击球前是否及时架拍、侧身转体是否充分
-   - 击球点：是否在最高点、身体前上方
-   - 步法：启动垫步、并步/交叉步到位、击球后是否回中
-4. 给出 1-3 条最值得优先改进的建议
+请完成一份详细的分析报告：
+1. 识别击球动作类型：高远球、杀球、吊球、平抽挡、挑球、网前搓放、发球（正手/反手）等；按类型统计完整击球次数（帧是抽样的，按架拍-引拍-击球的动作相位变化推断），并为每类击球给出一句质量点评
+2. 对五个技术维度分别打分（1-10 的整数）：握拍发力（正/反手握拍正确性、手腕手指发力还是大臂僵硬）、架拍准备（后场击球前是否及时架拍）、转体侧身（侧身充分度、髋肩传递）、击球点（是否最高点、身体前上方）、步法回中（启动垫步、并步/交叉步到位、击球后回中）
+3. 给出综合评分（1-10）和水平估计（如：入门 / 初级 / 中级 / 进阶业余 / 专业）
+4. 列出 1-3 个做得好的亮点（strengths），2-5 个技术问题（form_issues）
+5. 挑出 2-4 个关键时刻（key_moments）：引用上面给出的时间点，说明该时刻画面中值得注意的动作细节（好或坏都可以）
+6. 给出 1-3 条改进建议（suggestions，按优先级排序）
+7. 开出训练处方（drills）：1-3 个针对性练习，每个包含名称、做法、建议练习量
 
 只返回 JSON（不要包含其他文字），结构如下：
 {{
-  "shots": [{{"type": "击球类型", "count": 次数}}],
-  "form_issues": ["发现的问题，每条一句话"],
-  "suggestions": ["改进建议，每条一句话"],
+  "shots": [{{"type": "击球类型", "count": 次数, "quality": "一句质量点评"}}],
+  "scores": {{"grip_power": 分, "preparation": 分, "body_rotation": 分, "contact_point": 分, "footwork": 分}},
+  "overall_score": 综合分,
+  "level_estimate": "水平估计",
+  "strengths": ["亮点，每条一句话"],
+  "form_issues": ["问题，每条一句话"],
+  "key_moments": [{{"time_sec": 时间点数字, "observation": "该时刻的观察"}}],
+  "suggestions": ["建议，每条一句话"],
+  "drills": [{{"name": "练习名", "how": "做法", "volume": "练习量"}}],
   "summary": "一句话总结"
 }}"""
 
 
 def extract_frames(video_path, sample_fps, max_frames, max_side=768):
-    """按 sample_fps 均匀抽帧，返回 (JPEG bytes 列表, 视频时长秒)。"""
+    """按 sample_fps 均匀抽帧，返回 (JPEG bytes 列表, 时间戳列表, 视频时长秒)。"""
     cap = cv2.VideoCapture(video_path)
     if not cap.isOpened():
         print(f"无法打开视频：{video_path}", file=sys.stderr)
@@ -73,7 +87,7 @@ def extract_frames(video_path, sample_fps, max_frames, max_side=768):
     if len(indices) > max_frames:  # 超出上限时在全片范围内均匀重采样
         indices = [indices[i * len(indices) // max_frames] for i in range(max_frames)]
 
-    frames = []
+    frames, timestamps = [], []
     for idx in indices:
         cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
         ok, frame = cap.read()
@@ -86,12 +100,13 @@ def extract_frames(video_path, sample_fps, max_frames, max_side=768):
         ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
         if ok:
             frames.append(buf.tobytes())
+            timestamps.append(round(idx / video_fps, 1))
     cap.release()
 
     if not frames:
         print("未能从视频中抽取到任何帧", file=sys.stderr)
         sys.exit(1)
-    return frames, round(duration, 1)
+    return frames, timestamps, round(duration, 1)
 
 
 def parse_json_reply(text):
@@ -159,11 +174,15 @@ def run_codex_backend(frames, prompt, model):
 
 
 def analyze(video_path, backend, model, sample_fps, max_frames):
-    frames, duration = extract_frames(video_path, sample_fps, max_frames)
+    frames, timestamps, duration = extract_frames(video_path, sample_fps, max_frames)
     label = model or ("codex 默认模型" if backend == "codex" else DEFAULT_API_MODEL)
     print(f"已抽取 {len(frames)} 帧，通过 {backend} 后端交给 {label} 分析……", file=sys.stderr)
 
-    prompt = PROMPT.format(n=len(frames), duration=duration)
+    prompt = PROMPT.format(
+        n=len(frames),
+        duration=duration,
+        timestamps=", ".join(str(t) for t in timestamps),
+    )
     if backend == "codex":
         report = run_codex_backend(frames, prompt, model)
     else:
@@ -177,21 +196,89 @@ def analyze(video_path, backend, model, sample_fps, max_frames):
     return report
 
 
+def fmt_time(sec):
+    try:
+        sec = float(sec)
+    except (TypeError, ValueError):
+        return str(sec)
+    return f"{int(sec // 60)}:{sec % 60:04.1f}"
+
+
+def score_bar(score):
+    try:
+        n = max(0, min(10, round(float(score))))
+    except (TypeError, ValueError):
+        return " ?/10"
+    return "▓" * n + "░" * (10 - n) + f" {n}/10"
+
+
 def print_report(report):
     model_label = report["model"] or "codex 默认模型"
-    print(f"视频：{report['video']}（{report['duration_sec']} 秒，抽 {report['frames_analyzed']} 帧，{report['backend']}/{model_label}）")
-    shots = report.get("shots") or []
+    line = "─" * 46
+
+    print(line)
+    print("🏸 羽毛球动作分析报告")
+    print(line)
+    print(f"视频：{report['video']}")
+    print(f"时长 {report['duration_sec']} 秒 · 抽 {report['frames_analyzed']} 帧 · {report['backend']}/{model_label}")
+
+    overall = report.get("overall_score")
+    level = report.get("level_estimate")
+    if overall is not None or level:
+        parts = []
+        if overall is not None:
+            parts.append(f"综合评分 {overall}/10")
+        if level:
+            parts.append(f"水平估计：{level}")
+        print("\n" + "  ".join(parts))
+
+    shots = [s for s in (report.get("shots") or []) if s.get("count")]
     if shots:
         total = sum(s.get("count") or 0 for s in shots)
-        print(f"击球统计（共 {total} 次）：")
+        print(f"\n【击球统计】共 {total} 次")
         for s in shots:
-            print(f"  {s.get('type', '未知')}：{s.get('count', '?')} 次")
-    for issue in report.get("form_issues") or []:
-        print(f"问题：{issue}")
-    for tip in report.get("suggestions") or []:
-        print(f"建议：{tip}")
+            note = f"  —— {s['quality']}" if s.get("quality") else ""
+            print(f"  {s.get('type', '未知')} × {s.get('count', '?')}{note}")
+
+    scores = report.get("scores") or {}
+    if scores:
+        print("\n【技术评分】")
+        for key, label in SCORE_KEYS:
+            if key in scores:
+                print(f"  {label:　<4}  {score_bar(scores[key])}")
+
+    if report.get("strengths"):
+        print("\n【亮点】")
+        for s in report["strengths"]:
+            print(f"  ✓ {s}")
+
+    if report.get("form_issues"):
+        print("\n【问题】")
+        for issue in report["form_issues"]:
+            print(f"  ✗ {issue}")
+
+    if report.get("key_moments"):
+        print("\n【关键时刻】（可拖动视频进度条对照回看）")
+        for m in report["key_moments"]:
+            print(f"  [{fmt_time(m.get('time_sec'))}] {m.get('observation', '')}")
+
+    if report.get("suggestions"):
+        print("\n【改进建议】")
+        for i, tip in enumerate(report["suggestions"], 1):
+            print(f"  {i}. {tip}")
+
+    if report.get("drills"):
+        print("\n【训练处方】")
+        for d in report["drills"]:
+            volume = f"（{d['volume']}）" if d.get("volume") else ""
+            print(f"  · {d.get('name', '练习')}{volume}")
+            if d.get("how"):
+                print(f"    {d['how']}")
+
     if report.get("summary"):
+        print(f"\n{line}")
         print(f"总结：{report['summary']}")
+    print(line)
 
 
 def main():
