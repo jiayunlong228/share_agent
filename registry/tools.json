@@ -16,6 +16,14 @@
       "author": "jiayunlong",
       "description": "羽毛球动作分析：抽帧交给多模态 AI 模型，识别高远球/杀球/吊球等击球类型并分类计数，评估握拍发力、架拍转体与步法回中",
       "tags": ["sports", "badminton", "video", "ai"]
+    },
+    {
+      "name": "golf-analysis",
+      "type": "builtin",
+      "path": "tools/golf-analysis",
+      "author": "jiayunlong",
+      "description": "高尔夫动作分析：抽帧交给多模态 AI 模型，识别全挥杆/劈起/切杆/推杆等挥杆类型并分类计数，评估站位、上杆转体、下杆节奏、击球姿态与收杆平衡",
+      "tags": ["sports", "golf", "video", "ai"]
     }
   ]
 }

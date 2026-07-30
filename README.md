@@ -38,6 +38,7 @@ python3 cli/share.py star --all
 |-------|------|
 | [tennis-analysis](tools/tennis-analysis/) | 网球动作分析：识别正手/反手/发球等击球类型并分类计数，评估引拍、击球点、随挥与步法 |
 | [badminton-analysis](tools/badminton-analysis/) | 羽毛球动作分析：识别高远球/杀球/吊球等击球类型并分类计数，评估握拍发力、架拍转体与步法回中 |
+| [golf-analysis](tools/golf-analysis/) | 高尔夫动作分析：识别全挥杆/劈起/切杆/推杆等挥杆类型并分类计数，评估站位、上杆转体、下杆节奏、击球姿态与收杆平衡 |
 
 ## 参与共建
 
