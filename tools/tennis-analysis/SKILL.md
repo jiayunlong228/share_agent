@@ -27,9 +27,11 @@ python3 analyze.py <视频路径> --backend api --json report.json # api 后端
 
 可选参数：`--hand left|right`（球员持拍手，**已知用户是左手/右手持拍时务必传入**，模型自行判断时存在右手默认偏见）、`--model`（api 后端默认 gpt-5.6；codex 后端默认用客户端自身配置）、`--fps`（抽帧频率，默认 3——挥拍较快）、`--max-frames`（帧数上限，默认 40）。
 
-## 输出解读
+## 输出展示
 
-读取 stdout 报告或 report.json，向用户解读：
+分析完成后，**先把脚本 stdout 打印的完整报告原样放在代码块（等宽格式）中展示给用户**——报告中的评分条、分隔线依赖等宽字体对齐，不要改写、截断或重新排版。然后再用一两句话点出最重要的结论，并邀请用户追问。
+
+用户追问时，基于 report.json 的字段展开解读：
 
 - `shots`：按击球类型分类的次数统计与质量点评（count 为 0 的类型可忽略）
 - `scores`：五个技术维度评分（1-10）：preparation 引拍准备、contact_point 击球点、follow_through 随挥、footwork 步法、body_rotation 转体发力
